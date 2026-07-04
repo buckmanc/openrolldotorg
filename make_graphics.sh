@@ -70,6 +70,13 @@ magick square_text.png -gravity center \
 	-extent '48x48' \
 	favicon.png
 
+magick -gravity center \
+	\( qr_qr.png -trim -resize 'x120' \) \
+	\( square_text.png -resize 'x120' \) \
+	+smush 8 +repage \
+	-resize '286x120^' -extent '296x128' \
+	images/etag_296x128.png	
+
 # clean up
 rm -f "qr_qr.png"
 rm -f "qr_text_bottom.png"
