@@ -18,6 +18,10 @@ fi
 qrencode --margin=1 --size=1 "https://openvoid.org" --output "$TEMP/ovqr.png"
 magick "$TEMP/ovqr.png" -interpolate integer -filter point -resize "${optBigWidth}x${optBigWidth}" "qr_qr.png"
 
+# middle chunk for landscape
+magick "$TEMP/ovqr.png" -gravity north -chop x9 -gravity south -chop x9 "$TEMP/ovqr_chunk_tiny.png"
+magick "$TEMP/ovqr_chunk_tiny.png" -interpolate integer -filter point -resize "${optBigWidth}x" "qr_chunk.png"
+
 # determine border for the text as one "pixel" from the enlarged qr code
 # since it has a natural one "pixel" white border
 qrBaseWidth="$(identify -format '%w' "$TEMP/ovqr.png")"
@@ -33,14 +37,22 @@ magick -background white -gravity center -font PressStart2P.ttf -fill black \
 	-size "$((textWidth + 200))x$((optBigWidth + 200))" label:'OPENVOID.ORG' \
 	-trim +repage \
 	-resize "${textWidth}x${optBigWidth}" \
-	-bordercolor white -border "$borderWidth" -define trim:edges=north -trim qr_text_bottom.png
+	-bordercolor white -border "$borderWidth" \
+	"qr_text_no_trim.png"
 
-# top text
 # magick -background white -gravity center -font PressStart2P.ttf -fill black \
-# 	-size "$((textWidth + 200))x$((optBigWidth + 200))" label:'JOIN THE MOVEMENT' \
+# 	-size "$((optBigWidth + 200))x" label:'join the movement' \
 # 	-trim +repage \
-# 	-resize "${textWidth}x${optBigWidth}" \
-# 	-bordercolor white -border "$borderWidth" -define trim:edges=south -trim qr_text_top.png
+# 	-resize "${optBigWidth}x" \
+# 	-bordercolor white -border "$borderWidth" \
+# 	"images/tagline_text.png"
+
+magick qr_text_no_trim.png \
+-define trim:edges=north -trim qr_text_bottom.png
+
+magick qr_text_no_trim.png \
+	-rotate 180 \
+-define trim:edges=south -trim qr_text_top.png
 
 # join bottom text
 magick qr_qr.png qr_text_bottom.png -background white -gravity center -append images/qr_big.png
@@ -77,9 +89,33 @@ magick -gravity center \
 	-resize '286x120^' -extent '296x128' \
 	images/etag_296x128.png	
 
+magick -gravity center \
+	\( -size "${borderWidth}x${qrBaseWidth}" xc:white \) \
+	\( qr_chunk.png -rotate -90 \) \
+	\( qr_text_top.png -rotate -90 \) \
+	qr_qr.png \
+	\( qr_text_bottom.png -rotate -90 \) \
+	\( qr_chunk.png -rotate -270 \) \
+	\( -size "${borderWidth}x${qrBaseWidth}" xc:white \) \
+	+append +repage \
+	images/qr_landscape.png
+
+magick -gravity center \
+	\( qr_text_top.png -rotate -90 \) \
+	qr_qr.png \
+	\( qr_text_bottom.png -rotate -90 \) \
+	+append +repage \
+	images/qr_landscape_2.png
+
+magick montage $(printf 'qr_qr.png%.0s ' {1..12}) -tile 3x4 -geometry +74+74 images/qr_page_print_no_label.png
+magick montage $(printf 'images/qr_big.png%.0s ' {1..12}) -tile 3x4 -geometry +74+74 images/qr_page_print.png
+
+
 # clean up
 rm -f "qr_qr.png"
 rm -f "qr_text_bottom.png"
 rm -f "qr_text_top.png"
 rm -f "$TEMP/ovqr.png"
 rm -f "square_text.png"
+rm -f "qr_chunk.png"
+rm -f "qr_text_no_trim.png"
